@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# migrate: bring this machine into line with Home. See docs/adr/0002-migrate-runs-from-hooks.md.
+# Written for bash 3.2 (macOS default): no associative arrays, mapfile or ${var,,}.
+#
+#   migrate            check common software, install what needs no elevation, refresh Home, link
+#   migrate --install  also install common software that needs sudo / an admin prompt
+#
+# Without --install, every outcome exits 0 so a broken migrate never blocks a shell or Claude session.
+
+say() { printf 'home: %s\n' "$*" >&2; }
+
+# This script's real path, following symlinks, so Home is found wherever it lives.
+resolve_self() {
+  local src="$0" dir
+  while [ -L "$src" ]; do
+    dir=$(cd -P "$(dirname "$src")" && pwd)
+    src=$(readlink "$src")
+    case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+  done
+  printf '%s/%s\n' "$(cd -P "$(dirname "$src")" && pwd)" "$(basename "$src")"
+}
+
+# Fast-forward Home, then restart if HEAD moved so a pulled migrate takes effect now.
+# Never stashes, commits, merges or resets.
+refresh_home() {
+  local before; before=$(git -C "$REPO" rev-parse HEAD 2>/dev/null)
+  if [ -n "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+    say "local changes in Home; skipping pull"; return 0
+  fi
+  git -C "$REPO" pull --ff-only -q >/dev/null 2>&1 \
+    || { say "could not fast-forward Home (offline or diverged); skipping pull"; return 0; }
+  if [ "$(git -C "$REPO" rev-parse HEAD)" != "$before" ] && [ -z "${MIGRATE_RESTARTED:-}" ]; then
+    MIGRATE_RESTARTED=1 exec bash "$SELF" "$@"
+  fi
+}
+
+main() {
+  case "${1:-}" in '' | --install) ;; *) say "usage: migrate [--install]"; return 0 ;; esac
+  SELF=$(resolve_self)
+  REPO=$(cd "$(dirname "$SELF")/.." && pwd)
+
+  bash "$REPO/lib/ensure-common-software" "$@" || return 1
+  refresh_home "$@"
+  # Links: not yet implemented (docs/adr/0003-per-entry-links.md).
+}
+
+# Everything runs from main, so bash has read the whole file before a pull can rewrite it.
+main "$@"
+status=$?
+[ "${1:-}" = --install ] && exit $status
+exit 0

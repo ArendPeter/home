@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# ensure-common-software: make sure everything in Home's common-software list is on PATH.
+# Called by bin/migrate. Written for bash 3.2.
+#
+#   ensure-common-software            install what needs no elevation; report the rest
+#   ensure-common-software --install  also install what needs sudo / an admin prompt
+#
+# Exits 0 when all common software is present, 1 otherwise.
+
+say() { printf 'home: %s\n' "$*" >&2; }
+
+LIST="$(cd "$(dirname "$0")/.." && pwd)/common-software"
+
+# Which package manager this machine installs common software with.
+detect_manager() {
+  case "$(uname -s)" in
+    Darwin) echo brew ;;
+    MINGW* | MSYS* | CYGWIN*) echo winget ;;
+    Linux) echo apt ;;
+    *) echo unknown ;;
+  esac
+}
+
+# Print "command package" for each list entry, using this machine's manager column.
+list_entries() {
+  local cmd winget brew apt
+  while read -r cmd winget brew apt || [ -n "$cmd" ]; do
+    cmd=${cmd%$'\r'} apt=${apt%$'\r'}
+    case "$cmd" in '' | '#'*) continue ;; esac
+    case "$MANAGER" in
+      winget) echo "$cmd ${winget:--}" ;;
+      brew) echo "$cmd ${brew:--}" ;;
+      apt) echo "$cmd ${apt:--}" ;;
+      *) echo "$cmd -" ;;
+    esac
+  done <"$LIST"
+}
+
+# Print the "command package" lines for common software not on PATH.
+find_missing() {
+  local cmd pkg
+  list_entries | while read -r cmd pkg; do
+    command -v "$cmd" >/dev/null 2>&1 || echo "$cmd $pkg"
+  done
+}
+
+names_of() { printf '%s\n' "$1" | awk '{print $1}' | tr '\n' ' ' | sed 's/ $//'; }
+
+# Can this manager install without sudo or an admin prompt?
+installs_silently() {
+  [ "$MANAGER" = brew ] && command -v brew >/dev/null 2>&1
+}
+
+# Install one package with the machine's manager.
+install_package() {
+  case "$MANAGER" in
+    brew) brew install "$1" ;;
+    winget) winget install --id "$1" -e --silent --accept-source-agreements --accept-package-agreements ;;
+    apt) sudo apt-get install -y "$1" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Install each "command package" line given. Returns non-zero if any could not be installed.
+install_all() {
+  local lines="$1" cmd pkg failed=0
+  if [ "$MANAGER" = brew ] && ! command -v brew >/dev/null 2>&1; then
+    say "Homebrew is not installed; install it from https://brew.sh first"
+    return 1
+  fi
+  if [ "$MANAGER" = apt ]; then
+    sudo apt-get update -qq || return 1
+  fi
+  while read -r cmd pkg <&3; do
+    [ -n "$cmd" ] || continue
+    if [ "$pkg" = - ]; then
+      say "no $MANAGER package listed for $cmd; install it yourself"
+      failed=1
+      continue
+    fi
+    say "installing $cmd..."
+    install_package "$pkg" || { say "failed to install $cmd"; failed=1; }
+  done 3<<LINES
+$lines
+LINES
+  return $failed
+}
+
+main() {
+  local missing
+  MANAGER=$(detect_manager)
+  missing=$(find_missing)
+  [ -z "$missing" ] && return 0
+
+  if [ "${1:-}" = --install ]; then
+    install_all "$missing" || return 1
+    say "installed; open a new shell if a command is still not found"
+  elif installs_silently; then
+    install_all "$missing"
+  fi
+
+  missing=$(find_missing)
+  if [ -n "$missing" ]; then
+    say "missing common software: $(names_of "$missing") — run 'migrate --install'"
+    return 1
+  fi
+}
+
+main "$@"
