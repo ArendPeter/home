@@ -19,3 +19,11 @@ _Avoid_: sync, install, bootstrap
 **Common software**:
 The software Home expects every machine to have, such as Git and jq.
 _Avoid_: prerequisite, dependency, requirement
+
+**Shared shell config**:
+Home's shell startup file, the same on every machine and readable by both bash and zsh.
+_Avoid_: the bashrc, dotfiles
+
+**Local shell config**:
+A machine's own shell startup file, which sources the shared shell config and keeps anything that belongs only to that machine, including secrets.
+_Avoid_: the bashrc

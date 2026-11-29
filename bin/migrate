@@ -34,6 +34,28 @@ refresh_home() {
   fi
 }
 
+# Make sure a local shell config sources the shared one (docs/adr/0004-shell-config-is-sourced.md).
+# Appends the sourcing line if no line already refers to Home's .bashrc.
+ensure_sourced() {
+  local rc="$1"
+  if [ -f "$rc" ] && grep -qF -e "HOME_REPO=$REPO;" -e "$REPO/.bashrc" "$rc"; then
+    return 0
+  fi
+  {
+    # Keep the new line on its own if the file doesn't end in a newline.
+    if [ -s "$rc" ] && [ -n "$(tail -c 1 "$rc")" ]; then echo; fi
+    printf 'HOME_REPO=%s; [ -f "$HOME_REPO/.bashrc" ] && . "$HOME_REPO/.bashrc"\n' "$REPO"
+  } >>"$rc" || { say "could not update $rc"; return 0; }
+  say "added Home's shell config to $rc"
+}
+
+link_all() {
+  ensure_sourced "$HOME/.bashrc"
+  [ "$(uname -s)" = Darwin ] && ensure_sourced "$HOME/.zshrc"
+  # Skill and settings links: not yet implemented (docs/adr/0003-per-entry-links.md).
+  return 0
+}
+
 main() {
   case "${1:-}" in '' | --install) ;; *) say "usage: migrate [--install]"; return 0 ;; esac
   SELF=$(resolve_self)
@@ -41,7 +63,7 @@ main() {
 
   bash "$REPO/lib/ensure-common-software" "$@" || return 1
   refresh_home "$@"
-  # Links: not yet implemented (docs/adr/0003-per-entry-links.md).
+  link_all
 }
 
 # Everything runs from main, so bash has read the whole file before a pull can rewrite it.
