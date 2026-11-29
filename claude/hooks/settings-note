@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# settings-note: PreToolUse hook on Edit|Write. When Claude edits this machine's local Claude settings,
+# tells it where the shared Claude settings live (docs/adr/0007-claude-settings-are-merged.md).
+
+input=$(cat)
+case "$input" in *settings.json*) ;; *) exit 0 ;; esac # fast exit for every other edit
+
+native_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+normalize() { tr -d '\r' | tr '\\' '/' | tr 'A-Z' 'a-z'; }
+
+target=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null | normalize)
+[ "$target" = "$(native_path "$HOME/.claude/settings.json" | normalize)" ] || exit 0
+
+shared="$(native_path "$(cd "$(dirname "$0")/../.." && pwd)")/claude/settings.json"
+note="This file is this machine's local Claude settings. The shared Claude settings for every machine \
+are in $shared, part of the Home repo. On every session start, migrate merges that file into this one, \
+and Home's value overwrites this file's for every key the shared file sets, so a change here to one of \
+those keys lasts only until the next session. Keys the shared file does not set stay as they are here."
+jq -n --arg note "$note" '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $note}}'
+exit 0

@@ -4,6 +4,7 @@
 #
 #   migrate            check common software, install what needs no elevation, refresh Home, link
 #   migrate --install  also install common software that needs sudo / an admin prompt
+#   migrate --hook     as above, run from Claude's SessionStart hook: messages go out as a systemMessage
 #
 # Without --install, every outcome exits 0 so a broken migrate never blocks a shell or Claude session.
 
@@ -66,26 +67,43 @@ ensure_claude_import() {
   ensure_line "$HOME/.claude/CLAUDE.md" "@$target" "Home's Claude instructions" "@$target" "@$REPO/claude/CLAUDE.md"
 }
 
+# From Claude's SessionStart hook, stderr never reaches the user; collect it for a systemMessage.
+# The log path is exported so a restarted migrate (refresh_home) keeps writing to the same one.
+hook_output_start() {
+  [ -n "${MIGRATE_HOOK_LOG:-}" ] || MIGRATE_HOOK_LOG=$(mktemp 2>/dev/null) || return 0
+  export MIGRATE_HOOK_LOG
+  exec 2>>"$MIGRATE_HOOK_LOG"
+}
+
+hook_output_end() {
+  [ -n "${MIGRATE_HOOK_LOG:-}" ] || return 0
+  [ -s "$MIGRATE_HOOK_LOG" ] && jq -Rs '{systemMessage: rtrimstr("\n")}' <"$MIGRATE_HOOK_LOG" 2>/dev/null
+  rm -f "$MIGRATE_HOOK_LOG"
+}
+
 link_all() {
   ensure_sourced "$HOME/.bashrc"
   [ "$(uname -s)" = Darwin ] && ensure_sourced "$HOME/.zshrc"
   ensure_claude_import
-  # Skill and settings links: not yet implemented (docs/adr/0003-per-entry-links.md).
+  # Skill links: not yet implemented (docs/adr/0003-per-entry-links.md).
   return 0
 }
 
 main() {
-  case "${1:-}" in '' | --install) ;; *) say "usage: migrate [--install]"; return 0 ;; esac
+  case "${1:-}" in '' | --install | --hook) ;; *) say "usage: migrate [--install | --hook]"; return 0 ;; esac
+  [ "${1:-}" = --hook ] && hook_output_start
   SELF=$(resolve_self)
   REPO=$(cd "$(dirname "$SELF")/.." && pwd)
 
   bash "$REPO/lib/ensure-common-software" "$@" || return 1
   refresh_home "$@"
   link_all
+  bash "$REPO/lib/merge-claude-settings" "$@"
 }
 
 # Everything runs from main, so bash has read the whole file before a pull can rewrite it.
 main "$@"
 status=$?
+hook_output_end
 [ "${1:-}" = --install ] && exit $status
 exit 0

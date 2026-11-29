@@ -31,3 +31,19 @@ _Avoid_: the bashrc
 **Link**:
 Any connection migrate keeps between a file on a machine and Home: a symlink or junction, a line sourcing Home's file, an import, or an entry merged into the machine's file.
 _Avoid_: symlink (when meaning the general idea)
+
+**Shared Claude settings**:
+The Claude Code settings Home applies on every machine. Where they disagree with a machine's own value, Home's wins.
+_Avoid_: the settings.json, global settings
+
+**Local Claude settings**:
+A machine's own Claude Code settings file, holding the shared Claude settings plus anything that belongs only to that machine.
+_Avoid_: user settings, settings.json
+
+**Jingle**:
+The sound a machine plays when Claude finishes a turn or stops to ask permission, so Arend notices without watching.
+_Avoid_: beep, chime, notification
+
+**Local jingle**:
+A machine's own jingle, kept outside Home, which replaces Home's default jingle on that machine.
+_Avoid_: custom jingle, override

@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh pr create:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(cat:*)",
+      "Bash(grep:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(rg:*)",
+      "Read(**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/bin/migrate\" --hook" }]
+      }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/turn\" start" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/turn\" stop" }] }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "",
+        "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/turn\" permission" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/settings-note\"" }]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"@HOME_REPO@/claude/statusline.sh\""
+  },
+  "enabledPlugins": {
+    "skill-creator@claude-plugins-official": true,
+    "mattpocock-skills@claude-plugins-official": true
+  },
+  "effortLevel": "high",
+  "autoUpdatesChannel": "latest",
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "light"
+}

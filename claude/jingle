@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# jingle: Home's default jingle. Plays claude/sounds/jingle.wav whenever Claude stops or needs attention.
+# Called as "jingle stop <seconds>" or "jingle permission"; this default ignores both, but a machine's
+# local jingle (~/.claude/jingle) can use them to pick its own tunes.
+
+wav="$(cd "$(dirname "$0")" && pwd)/sounds/jingle.wav"
+
+play_on_windows() {
+  powershell.exe -NoProfile -NonInteractive -Command "(New-Object Media.SoundPlayer '$1').PlaySync()"
+}
+
+if [ "$(uname -s)" = Darwin ]; then afplay "$wav"
+elif command -v cygpath >/dev/null 2>&1; then play_on_windows "$(cygpath -w "$wav")"
+elif grep -qi microsoft /proc/version 2>/dev/null; then play_on_windows "$(wslpath -w "$wav")"
+elif command -v paplay >/dev/null 2>&1; then paplay "$wav"
+elif command -v aplay >/dev/null 2>&1; then aplay -q "$wav"
+fi
+exit 0

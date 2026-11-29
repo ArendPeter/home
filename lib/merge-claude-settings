@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# merge-claude-settings: merge Home's shared Claude settings (claude/settings.json) into this machine's
+# local Claude settings (~/.claude/settings.json). Called by bin/migrate. Written for bash 3.2.
+# See docs/adr/0007-claude-settings-are-merged.md.
+#
+# Home wins on every key it sets: objects merge key by key, lists are combined without duplicates,
+# keys Home doesn't set are left alone. @HOME_REPO@ in Home's file becomes Home's native path.
+# Always exits 0: a settings problem never stops the rest of migrate.
+
+say() { printf 'home: %s\n' "$*" >&2; }
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+SHARED="$REPO/claude/settings.json"
+LOCAL="$HOME/.claude/settings.json"
+
+# A path as native programs read it: C:/w/home on Windows, unchanged elsewhere.
+native_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+
+# jq on Windows writes CRLF; keep everything LF. pipefail keeps jq's exit status through the tr.
+set -o pipefail
+jqlf() { jq "$@" | tr -d '\r'; }
+
+DEFS='
+def merge($home):
+  if type == "object" and ($home | type) == "object" then
+    reduce ($home | keys_unsorted[]) as $k (.; .[$k] |= merge($home[$k]))
+  elif type == "array" and ($home | type) == "array" then . + ($home - .)
+  else $home end;
+
+# One line per value Home is about to overwrite. Values inside lists are combined, never overwritten.
+def resets($local; $home):
+  $home | paths(scalars) | select(all(.[]; type == "string")) as $p
+  | ($local | try getpath($p) catch null) as $old
+  | select($old != null and $old != ($home | getpath($p)))
+  | "\($p | join(".")) reset to \($home | getpath($p) | tojson) by Home; change it in claude/settings.json to keep it";
+'
+
+main() {
+  local home local merged line
+  command -v jq >/dev/null 2>&1 || { say "jq not found; skipping Claude settings"; return 0; }
+  [ -f "$SHARED" ] || return 0
+  home=$(jqlf --arg repo "$(native_path "$REPO")" \
+    'walk(if type == "string" then gsub("@HOME_REPO@"; $repo) else . end)' "$SHARED") \
+    || { say "could not read $SHARED"; return 0; }
+
+  if [ -f "$LOCAL" ]; then
+    local=$(jqlf . "$LOCAL" 2>/dev/null) || { say "$LOCAL is not valid JSON; leaving it alone"; return 0; }
+    [ -n "$local" ] || local='{}' # an empty file
+  else
+    mkdir -p "$HOME/.claude" || { say "could not create ~/.claude"; return 0; }
+    local='{}'
+  fi
+
+  merged=$(jqlf -n --argjson local "$local" --argjson home "$home" "$DEFS"' $local | merge($home)') \
+    || { say "could not merge Claude settings"; return 0; }
+  [ "$merged" = "$local" ] && return 0
+
+  jqlf -rn --argjson local "$local" --argjson home "$home" "$DEFS"' resets($local; $home)' |
+    while IFS= read -r line; do say "$line"; done
+  { printf '%s\n' "$merged" >"$LOCAL.home-tmp" && mv "$LOCAL.home-tmp" "$LOCAL"; } \
+    || { rm -f "$LOCAL.home-tmp"; say "could not write $LOCAL"; return 0; }
+  say "merged Home's Claude settings into $LOCAL"
+}
+
+main "$@"
+exit 0
