@@ -1,0 +1,9 @@
+# Home links each skill individually into ~/.claude
+
+Migrate links each skill in Home into `~/.claude/skills/<name>` on its own, rather than linking the whole `~/.claude/skills` folder. Other things write into that folder (claude.ai skill sync, other skill installers, SGGCore), and per-skill links keep their files out of Home. Migrate only creates or removes links that point into Home, so it never touches SGGCore's links or anything it did not create. Skill names follow no convention; clashes will be dealt with if they happen.
+
+Folders are linked with directory junctions on Windows (no Developer Mode needed) and `ln -s` elsewhere; migrate fails loudly rather than letting Git Bash silently copy. Single files such as `~/.claude/settings.json` need real symlinks, so Windows machines must have Developer Mode on, and migrate checks for it. Files that support imports, such as `~/.claude/CLAUDE.md`, get a one-line `@` import instead of a link.
+
+## Consequences
+
+- When Claude Code writes to a linked file (e.g. settings), the change appears as an uncommitted change in Home. That is expected; Arend commits it or discards it.

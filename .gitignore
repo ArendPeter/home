@@ -1,0 +1,7 @@
+# Secrets and machine-local state: never commit (see docs/adr/*-no-secrets.md)
+.credentials.json
+settings.local.json
+*.pem
+*.key
+.env
+*Recovery Phrase*
