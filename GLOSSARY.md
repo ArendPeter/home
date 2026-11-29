@@ -27,3 +27,7 @@ _Avoid_: the bashrc, dotfiles
 **Local shell config**:
 A machine's own shell startup file, which sources the shared shell config and keeps anything that belongs only to that machine, including secrets.
 _Avoid_: the bashrc
+
+**Link**:
+Any connection migrate keeps between a file on a machine and Home: a symlink or junction, a line sourcing Home's file, an import, or an entry merged into the machine's file.
+_Avoid_: symlink (when meaning the general idea)

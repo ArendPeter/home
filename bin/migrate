@@ -34,24 +34,42 @@ refresh_home() {
   fi
 }
 
-# Make sure a local shell config sources the shared one (docs/adr/0004-shell-config-is-sourced.md).
-# Appends the sourcing line if no line already refers to Home's .bashrc.
-ensure_sourced() {
-  local rc="$1"
-  if [ -f "$rc" ] && grep -qF -e "HOME_REPO=$REPO;" -e "$REPO/.bashrc" "$rc"; then
-    return 0
-  fi
+# Append LINE to FILE (creating it) unless a line already contains one of the MARKERs. Used by every
+# line-style link: shell-config sourcing (ADR 0004) and CLAUDE.md imports (ADR 0003).
+#   ensure_line FILE LINE WHAT MARKER...
+ensure_line() {
+  local file="$1" line="$2" what="$3"; shift 3
+  local marker; for marker in "$@"; do
+    [ -f "$file" ] && grep -qF -e "$marker" "$file" && return 0
+  done
   {
     # Keep the new line on its own if the file doesn't end in a newline.
-    if [ -s "$rc" ] && [ -n "$(tail -c 1 "$rc")" ]; then echo; fi
-    printf 'HOME_REPO=%s; [ -f "$HOME_REPO/.bashrc" ] && . "$HOME_REPO/.bashrc"\n' "$REPO"
-  } >>"$rc" || { say "could not update $rc"; return 0; }
-  say "added Home's shell config to $rc"
+    if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo; fi
+    printf '%s\n' "$line"
+  } >>"$file" || { say "could not update $file"; return 0; }
+  say "added $what to $file"
+}
+
+# A path as native programs read it: C:/w/home on Windows, unchanged elsewhere.
+native_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+
+# Make sure a local shell config sources the shared one (docs/adr/0004-shell-config-is-sourced.md).
+ensure_sourced() {
+  ensure_line "$1" "HOME_REPO=$REPO; [ -f \"\$HOME_REPO/.bashrc\" ] && . \"\$HOME_REPO/.bashrc\"" \
+    "Home's shell config" "HOME_REPO=$REPO;" "$REPO/.bashrc"
+}
+
+# Make sure ~/.claude/CLAUDE.md imports Home's claude/CLAUDE.md, never Home's root CLAUDE.md (ADR 0003).
+ensure_claude_import() {
+  local target; target=$(native_path "$REPO/claude/CLAUDE.md")
+  mkdir -p "$HOME/.claude" || { say "could not create ~/.claude"; return 0; }
+  ensure_line "$HOME/.claude/CLAUDE.md" "@$target" "Home's Claude instructions" "@$target" "@$REPO/claude/CLAUDE.md"
 }
 
 link_all() {
   ensure_sourced "$HOME/.bashrc"
   [ "$(uname -s)" = Darwin ] && ensure_sourced "$HOME/.zshrc"
+  ensure_claude_import
   # Skill and settings links: not yet implemented (docs/adr/0003-per-entry-links.md).
   return 0
 }
