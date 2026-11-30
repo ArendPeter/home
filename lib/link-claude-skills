@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# link-claude-skills: link each shared skill (claude/skills/<name>) into ~/.claude/skills/<name>, and
+# remove links into Home whose skill is gone. Called by bin/migrate. Written for bash 3.2.
+# See docs/adr/0003-per-entry-links.md.
+#
+# Only links pointing into Home's claude/skills are ever created, replaced or removed. Anything else at
+# a skill's name (a real folder, a link elsewhere) is left alone with a one-line note.
+# Always exits 0: a link problem never stops the rest of migrate.
+
+say() { printf 'home: %s\n' "$*" >&2; }
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+SHARED="$REPO/claude/skills"
+LOCAL="$HOME/.claude/skills"
+
+on_windows() { command -v cygpath >/dev/null 2>&1; }
+
+# Whether LINK is a link into Home's skills. Git Bash may report a junction's target as /c/w/... or C:/w/...
+points_into_home() {
+  [ -L "$1" ] || return 1
+  local target; target=$(readlink "$1")
+  case "$target" in "$SHARED"/*) return 0 ;; esac
+  on_windows && case "$target" in "$(cygpath -m "$SHARED")"/* | "$(cygpath -w "$SHARED")"\\*) return 0 ;; esac
+  return 1
+}
+
+# A junction on Windows (no Developer Mode needed), a symlink elsewhere. Git Bash's ln -s can silently
+# copy, so it is never used there, and the result is checked to be a link.
+make_link() {
+  if on_windows; then
+    MSYS_NO_PATHCONV=1 cmd /c mklink /J "$(cygpath -w "$2")" "$(cygpath -w "$1")" >/dev/null 2>&1
+  else
+    ln -s "$1" "$2" 2>/dev/null
+  fi
+  [ -L "$2" ]
+}
+
+link_skill() {
+  local src="$1" name; name=$(basename "$1")
+  local dest="$LOCAL/$name"
+  if points_into_home "$dest"; then
+    [ -d "$dest" ] && return 0
+    rm -f "$dest" # a link into Home that no longer resolves; relink it below
+  elif [ -e "$dest" ] || [ -L "$dest" ]; then
+    say "~/.claude/skills/$name exists and isn't Home's; not linking Home's $name skill"
+    return 0
+  fi
+  if make_link "$src" "$dest"; then say "linked skill $name"; else say "could not link skill $name"; fi
+}
+
+# Remove links into Home whose skill was deleted or renamed in Home.
+prune_link() {
+  points_into_home "$1" || return 0
+  [ -d "$1" ] && return 0
+  rm -f "$1" && say "removed link to deleted skill $(basename "$1")"
+}
+
+main() {
+  mkdir -p "$LOCAL" || { say "could not create ~/.claude/skills"; return 0; }
+  local entry
+  for entry in "$LOCAL"/*; do prune_link "$entry"; done
+  [ -d "$SHARED" ] || return 0
+  for entry in "$SHARED"/*/; do [ -d "$entry" ] && link_skill "${entry%/}"; done
+  return 0
+}
+
+main "$@"
+exit 0

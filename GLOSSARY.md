@@ -40,6 +40,14 @@ _Avoid_: the settings.json, global settings
 A machine's own Claude Code settings file, holding the shared Claude settings plus anything that belongs only to that machine.
 _Avoid_: user settings, settings.json
 
+**Shared skill**:
+A Claude skill Home puts on every machine.
+_Avoid_: global skill, synced skill (claude.ai's skill sync is something else)
+
+**Local skill**:
+A Claude skill on one machine that Home doesn't own, such as one synced from claude.ai or installed by SGGCore or another installer.
+_Avoid_: personal skill, synced skill
+
 **Jingle**:
 The sound a machine plays when Claude finishes a turn or stops to ask permission, so Arend notices without watching.
 _Avoid_: beep, chime, notification

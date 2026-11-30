@@ -85,7 +85,6 @@ link_all() {
   ensure_sourced "$HOME/.bashrc"
   [ "$(uname -s)" = Darwin ] && ensure_sourced "$HOME/.zshrc"
   ensure_claude_import
-  # Skill links: not yet implemented (docs/adr/0003-per-entry-links.md).
   return 0
 }
 
@@ -98,6 +97,7 @@ main() {
   bash "$REPO/lib/ensure-common-software" "$@" || return 1
   refresh_home "$@"
   link_all
+  bash "$REPO/lib/link-claude-skills" "$@"
   bash "$REPO/lib/merge-claude-settings" "$@"
 }
 
