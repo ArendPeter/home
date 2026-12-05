@@ -1,5 +1,6 @@
 # Common software: every machine is expected to have these (see GLOSSARY.md).
 # Columns: command  winget-id  brew-formula  apt-package   ("-" = not installed via that manager)
 git         -                    git         git
+gh          GitHub.cli           gh          gh
 jq          jqlang.jq            jq          jq
 shellcheck  koalaman.shellcheck  shellcheck  shellcheck
