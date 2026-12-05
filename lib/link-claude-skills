@@ -42,6 +42,7 @@ link_skill() {
     [ -d "$dest" ] && return 0
     rm -f "$dest" # a link into Home that no longer resolves; relink it below
   elif [ -e "$dest" ] || [ -L "$dest" ]; then
+    # shellcheck disable=SC2088 # the ~ is message text, not a path
     say "~/.claude/skills/$name exists and isn't Home's; not linking Home's $name skill"
     return 0
   fi

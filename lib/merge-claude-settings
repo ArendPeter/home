@@ -36,7 +36,7 @@ def resets($local; $home):
 '
 
 main() {
-  local home local merged line
+  local home machine merged line
   command -v jq >/dev/null 2>&1 || { say "jq not found; skipping Claude settings"; return 0; }
   [ -f "$SHARED" ] || return 0
   home=$(jqlf --arg repo "$(native_path "$REPO")" \
@@ -44,18 +44,18 @@ main() {
     || { say "could not read $SHARED"; return 0; }
 
   if [ -f "$LOCAL" ]; then
-    local=$(jqlf . "$LOCAL" 2>/dev/null) || { say "$LOCAL is not valid JSON; leaving it alone"; return 0; }
-    [ -n "$local" ] || local='{}' # an empty file
+    machine=$(jqlf . "$LOCAL" 2>/dev/null) || { say "$LOCAL is not valid JSON; leaving it alone"; return 0; }
+    [ -n "$machine" ] || machine='{}' # an empty file
   else
     mkdir -p "$HOME/.claude" || { say "could not create ~/.claude"; return 0; }
-    local='{}'
+    machine='{}'
   fi
 
-  merged=$(jqlf -n --argjson local "$local" --argjson home "$home" "$DEFS"' $local | merge($home)') \
+  merged=$(jqlf -n --argjson local "$machine" --argjson home "$home" "$DEFS"' $local | merge($home)') \
     || { say "could not merge Claude settings"; return 0; }
-  [ "$merged" = "$local" ] && return 0
+  [ "$merged" = "$machine" ] && return 0
 
-  jqlf -rn --argjson local "$local" --argjson home "$home" "$DEFS"' resets($local; $home)' |
+  jqlf -rn --argjson local "$machine" --argjson home "$home" "$DEFS"' resets($local; $home)' |
     while IFS= read -r line; do say "$line"; done
   { printf '%s\n' "$merged" >"$LOCAL.home-tmp" && mv "$LOCAL.home-tmp" "$LOCAL"; } \
     || { rm -f "$LOCAL.home-tmp"; say "could not write $LOCAL"; return 0; }
