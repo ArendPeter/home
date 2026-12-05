@@ -53,5 +53,5 @@ The sound a machine plays when Claude finishes a turn or stops to ask permission
 _Avoid_: beep, chime, notification
 
 **Local jingle**:
-A machine's own jingle, kept outside Home, which replaces Home's default jingle on that machine.
+A machine's own jingle, a sound file at `~/.claude/jingle.wav` kept outside Home, which replaces Home's default jingle on that machine.
 _Avoid_: custom jingle, override

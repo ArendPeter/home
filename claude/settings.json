@@ -19,9 +19,6 @@
         "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/bin/migrate\" --hook" }]
       }
     ],
-    "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/turn\" start" }] }
-    ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "bash \"@HOME_REPO@/claude/hooks/turn\" stop" }] }
     ],

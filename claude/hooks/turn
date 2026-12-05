@@ -1,32 +1,15 @@
 #!/usr/bin/env bash
-# turn: Claude Code hook that plays the jingle. The shared Claude settings call it on three events:
+# turn: Claude Code hook that plays the jingle. The shared Claude settings call it on two events:
 #
-#   turn start       UserPromptSubmit: start timing the turn
-#   turn stop        Stop: play "jingle stop <seconds since the turn started>"
-#   turn permission  PermissionRequest: play "jingle permission" and restart timing
+#   turn stop        Stop
+#   turn permission  PermissionRequest
 #
-# A machine's local jingle (~/.claude/jingle, executable) replaces Home's default jingle.
+# Anything else (such as "turn start", which older settings still call) does nothing.
 
 home=$(cd "$(dirname "$0")/../.." && pwd)
-id=$(sed -n 's/.*"session_id" *: *"\([^"]*\)".*/\1/p' | head -n 1)
-clock="${TMPDIR:-/tmp}/home-claude-turn-${id:-default}"
-now=$(date +%s)
-
-# Play the jingle in the background so a long tune never holds up Claude.
-jingle() {
-  if [ -x "$HOME/.claude/jingle" ]; then
-    "$HOME/.claude/jingle" "$@" </dev/null >/dev/null 2>&1 &
-  else
-    bash "$home/claude/jingle" "$@" </dev/null >/dev/null 2>&1 &
-  fi
-}
 
 case "${1:-}" in
-  start) echo "$now" >"$clock" ;;
-  stop)
-    start=$(cat "$clock" 2>/dev/null); rm -f "$clock"
-    case "$start" in '' | *[!0-9]*) start=$now ;; esac
-    jingle stop $((now - start)) ;;
-  permission) jingle permission; echo "$now" >"$clock" ;;
+  # In the background, so a long jingle never holds up Claude.
+  stop | permission) bash "$home/claude/jingle" </dev/null >/dev/null 2>&1 & ;;
 esac
 exit 0

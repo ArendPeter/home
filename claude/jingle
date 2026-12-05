@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# jingle: Home's default jingle. Plays claude/sounds/jingle.wav whenever Claude stops or needs attention.
-# Called as "jingle stop <seconds>" or "jingle permission"; this default ignores both, but a machine's
-# local jingle (~/.claude/jingle) can use them to pick its own tunes.
+# jingle: play the jingle, whenever Claude stops or needs attention.
+# Plays this machine's local jingle (~/.claude/jingle.wav) if it has one, else Home's claude/sounds/jingle.wav.
 
-wav="$(cd "$(dirname "$0")" && pwd)/sounds/jingle.wav"
+wav="$HOME/.claude/jingle.wav"
+[ -f "$wav" ] || wav="$(cd "$(dirname "$0")" && pwd)/sounds/jingle.wav"
 
 play_on_windows() {
   powershell.exe -NoProfile -NonInteractive -Command "(New-Object Media.SoundPlayer '$1').PlaySync()"
