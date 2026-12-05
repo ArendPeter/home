@@ -13,3 +13,7 @@ Vocabulary is in `GLOSSARY.md`; decisions are in `docs/adr/`.
 ## Two CLAUDE.md files
 
 This file covers working on Home. `claude/CLAUDE.md` is Arend's global, every-project instructions, imported into `~/.claude/CLAUDE.md` on each machine; put cross-project preferences there.
+
+## Committing
+
+Commit and push every change to this repo straight to `main` without asking. This applies to Home only, not to other repos.
